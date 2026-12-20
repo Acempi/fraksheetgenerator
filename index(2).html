@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fraktionsgrafik-Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;1,700&family=Montserrat:wght@400&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f5f9;--fg:#1c1d26;--card:#fff;--line:#d9dbe6;--acc:#4a4de0}
+@media (prefers-color-scheme:dark){:root{--bg:#14151b;--fg:#ececf3;--card:#1e2028;--line:#33364a;--acc:#8b8dff}}
+*{box-sizing:border-box}
+body{margin:0;font-family:Lato,system-ui,sans-serif;background:var(--bg);color:var(--fg);display:grid;grid-template-columns:340px 1fr;gap:16px;padding:16px;min-height:100vh}
+@media(max-width:900px){body{grid-template-columns:1fr}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;align-self:start}
+label{font-size:12px;font-weight:700;opacity:.75;display:block;margin-bottom:3px}
+input[type=text],textarea{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:14px}
+textarea{resize:vertical}
+.slot{border:2px dashed var(--line);border-radius:8px;padding:8px;font-size:13px;text-align:center;cursor:pointer}
+.slot.over{border-color:var(--acc);background:rgba(120,120,255,.08)}
+.slot.has{border-style:solid;border-color:var(--acc)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button{padding:10px;border:0;border-radius:8px;background:var(--acc);color:#fff;font-weight:700;font-size:15px;cursor:pointer}
+button.sec{background:transparent;color:inherit;border:1px solid var(--line);font-size:12px;padding:6px;font-weight:400}
+.wrap{overflow-x:auto}
+canvas{width:100%;max-width:1292px;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff;display:block}
+h1{font-size:16px;margin:0}
+.hint{font-size:12px;opacity:.7;margin:0}
+</style>
+</head>
+<body>
+<div class="panel">
+  <h1>Fraktionsgrafik-Generator</h1>
+  <p class="hint">Leere Felder zeigen in der Vorschau einen grauen Platzhalter. Dieser wird im fertigen PNG nicht mit exportiert.</p>
+  <div class="row">
+    <div><label>Datum</label><input type="text" id="date" placeholder="TT.MM.JJJJ"></div>
+    <div><label>Titel</label><input type="text" id="title" placeholder="Fraktionsname"></div>
+  </div>
+  <div class="slot" data-k="logo">Logo (wird im Browser gespeichert) – klicken oder ziehen</div>
+  <div class="slot" data-k="0">Bild links (groß)</div>
+  <div class="slot" data-k="1">Bild oben Mitte</div>
+  <div><label>Beschriftung oben Mitte</label><textarea id="c1" rows="1" placeholder="Anwesen / Standort"></textarea></div>
+  <div class="slot" data-k="2">Bild unten Mitte</div>
+  <div><label>Beschriftung unten Mitte</label><textarea id="c2" rows="1" placeholder="Fraktionsfahrzeug"></textarea></div>
+  <div class="slot" data-k="3">Bild rechts</div>
+  <div><label>Beschriftung rechts (Zeilenumbruch erlaubt)</label><textarea id="c3" rows="2" placeholder="Leaderschaft
+Merkmale"></textarea></div>
+  <div><label>Text unter dem linken Bild</label><textarea id="txt" rows="5" placeholder="Main Masse:
+Hose, Oberteil
+Leaderschaft:
+Hose, Oberteil"></textarea></div>
+  <button id="dl">Als PNG herunterladen</button>
+  <button class="sec" id="reset">Alles zurücksetzen (Logo bleibt)</button>
+</div>
+<div class="wrap"><canvas id="cv" width="1292" height="731"></canvas></div>
+<input type="file" id="file" accept="image/*" hidden>
+<script>
+const W=1292,H=731,cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const S=[{x:24,y:98,w:503,h:528},{x:535,y:103,w:414,h:235},{x:535,y:343,w:412,h:284},{x:957,y:103,w:328,h:527}];
+const imgs={},$=id=>document.getElementById(id);let exp=false;
+function dflt(){$('date').value=new Date().toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'})}
+dflt();
+function load(k,src){const i=new Image();i.onload=()=>{imgs[k]=i;document.querySelector(`[data-k="${k}"]`).classList.add('has');draw()};i.src=src}
+try{const l=localStorage.getItem('fg_logo');if(l)load('logo',l)}catch(e){}
+// Text holen: Eingabe oder (nur in der Vorschau) Platzhalter
+function val(id){const v=$(id).value;if(v)return{t:v,ph:false};return{t:exp?'':$(id).placeholder,ph:true}}
+function cover(i,r){const s=Math.max(r.w/i.width,r.h/i.height),w=i.width*s,h=i.height*s;ctx.save();ctx.beginPath();ctx.rect(r.x,r.y,r.w,r.h);ctx.clip();ctx.drawImage(i,r.x+(r.w-w)/2,r.y+(r.h-h)/2,w,h);ctx.restore()}
+function cap(id,r,size){const v=val(id),L=v.t.split('\n');ctx.save();ctx.font=size+'px Montserrat,Lato,sans-serif';ctx.fillStyle='#fff';ctx.globalAlpha=v.ph?.7:1;ctx.shadowColor='rgba(0,0,0,.6)';ctx.shadowBlur=6;ctx.textBaseline='alphabetic';
+ L.forEach((l,n)=>ctx.fillText(l,r.x+40,r.y+r.h-26-(L.length-1-n)*size*1.2));ctx.restore()}
+function draw(){
+ ctx.textAlign='left';ctx.globalAlpha=1;
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
+ ctx.strokeStyle='#d8d8e8';ctx.lineWidth=1;ctx.strokeRect(14.5,6.5,1271,715);
+ const d=val('date'),t=val('title');
+ ctx.fillStyle=d.ph?'#aaa':'#1c1d26';ctx.font='26px Lato,sans-serif';ctx.textBaseline='middle';ctx.fillText(d.t,50,56);
+ ctx.fillStyle=t.ph?'#aaa':'#1c1d26';ctx.font='italic 700 30px Lato,sans-serif';ctx.textAlign='center';ctx.fillText(t.t,626,56);
+ if(t.t){const tw=ctx.measureText(t.t).width;ctx.fillRect(626-tw/2,71,tw,2.5)}ctx.textAlign='left';
+ [332,783].forEach(x=>{if(imgs.logo)ctx.drawImage(imgs.logo,x,5,86,84);else if(!exp){ctx.strokeStyle='#bbb';ctx.setLineDash([5,4]);ctx.strokeRect(x,8,86,78);ctx.setLineDash([]);ctx.fillStyle='#aaa';ctx.font='16px Lato,sans-serif';ctx.textAlign='center';ctx.fillText('Logo',x+43,47);ctx.textAlign='left'}});
+ S.forEach((r,k)=>{if(imgs[k])cover(imgs[k],r);else{ctx.fillStyle='#e6e7ef';ctx.fillRect(r.x,r.y,r.w,r.h);if(!exp){ctx.fillStyle='#999';ctx.font='20px Lato,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('Bild '+(k+1),r.x+r.w/2,r.y+r.h/2);ctx.textAlign='left'}}});
+ cap('c1',S[1],26);cap('c2',S[2],20);cap('c3',S[3],32);
+ const x=val('txt');ctx.fillStyle=x.ph?'#aaa':'#1c1d26';ctx.font='15px Lato,sans-serif';ctx.textBaseline='top';
+ x.t.split('\n').forEach((l,n)=>ctx.fillText(l,50,632+n*18));
+}
+let cur=null;
+document.querySelectorAll('.slot').forEach(s=>{
+ s.onclick=()=>{cur=s.dataset.k;$('file').click()};
+ s.ondragover=e=>{e.preventDefault();s.classList.add('over')};
+ s.ondragleave=()=>s.classList.remove('over');
+ s.ondrop=e=>{e.preventDefault();s.classList.remove('over');if(e.dataTransfer.files[0])read(s.dataset.k,e.dataTransfer.files[0])};
+});
+$('file').onchange=e=>{if(e.target.files[0])read(cur,e.target.files[0]);e.target.value=''};
+function read(k,f){const r=new FileReader();r.onload=()=>{load(k,r.result);if(k==='logo'){try{localStorage.setItem('fg_logo',r.result)}catch(e){}}};r.readAsDataURL(f)}
+// Strg+V: Screenshot ins nächste freie Bildfeld
+document.addEventListener('paste',e=>{const f=[...e.clipboardData.files].find(x=>x.type.startsWith('image/'));if(!f)return;const k=[0,1,2,3].find(i=>!imgs[i]);if(k!==undefined)read(String(k),f)});
+['date','title','c1','c2','c3','txt'].forEach(id=>$(id).oninput=draw);
+$('reset').onclick=()=>{[0,1,2,3].forEach(k=>{delete imgs[k];document.querySelector(`[data-k="${k}"]`).classList.remove('has')});['title','c1','c2','c3','txt'].forEach(id=>$(id).value='');dflt();draw()};
+$('dl').onclick=()=>{exp=true;draw();cv.toBlob(b=>{exp=false;draw();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=($('title').value||'fraktion')+'.png';a.click()})};
+draw();document.fonts&&document.fonts.ready.then(draw);
+</script>
+</body>
+</html>
