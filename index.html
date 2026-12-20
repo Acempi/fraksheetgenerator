@@ -48,6 +48,7 @@ Merkmale"></textarea></div>
 Hose, Oberteil
 Leaderschaft:
 Hose, Oberteil"></textarea></div>
+  <div><label>Stärke der schwarzen Umrandung: <span id="ov">4</span> (0 = aus)</label><input type="range" id="outline" min="0" max="12" step="0.5" value="4" style="width:100%"></div>
   <button id="dl">Als PNG herunterladen</button>
   <button class="sec" id="reset">Alles zurücksetzen (Logo bleibt)</button>
 </div>
@@ -64,8 +65,8 @@ try{const l=localStorage.getItem('fg_logo');if(l)load('logo',l)}catch(e){}
 // Text holen: Eingabe oder (nur in der Vorschau) Platzhalter
 function val(id){const v=$(id).value;if(v)return{t:v,ph:false};return{t:exp?'':$(id).placeholder,ph:true}}
 function cover(i,r){const s=Math.max(r.w/i.width,r.h/i.height),w=i.width*s,h=i.height*s;ctx.save();ctx.beginPath();ctx.rect(r.x,r.y,r.w,r.h);ctx.clip();ctx.drawImage(i,r.x+(r.w-w)/2,r.y+(r.h-h)/2,w,h);ctx.restore()}
-function cap(id,r,size){const v=val(id),L=v.t.split('\n');ctx.save();ctx.font=size+'px Montserrat,Lato,sans-serif';ctx.fillStyle='#fff';ctx.globalAlpha=v.ph?.7:1;ctx.strokeStyle='#000';ctx.lineWidth=Math.max(3,size/6);ctx.lineJoin='round';ctx.textBaseline='alphabetic';
- L.forEach((l,n)=>{const y=r.y+r.h-26-(L.length-1-n)*size*1.2;ctx.strokeText(l,r.x+40,y);ctx.fillText(l,r.x+40,y)});ctx.restore()}
+function cap(id,r,size){const v=val(id),L=v.t.split('\n');ctx.save();ctx.font=size+'px Montserrat,Lato,sans-serif';ctx.fillStyle='#fff';ctx.globalAlpha=v.ph?.7:1;const ow=+$('outline').value*size/26;ctx.strokeStyle='#000';ctx.lineWidth=ow;ctx.lineJoin='round';ctx.textBaseline='alphabetic';
+ L.forEach((l,n)=>{const y=r.y+r.h-26-(L.length-1-n)*size*1.2;if(ow>0)ctx.strokeText(l,r.x+40,y);ctx.fillText(l,r.x+40,y)});ctx.restore()}
 function draw(){
  ctx.textAlign='left';ctx.globalAlpha=1;
  ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
@@ -92,6 +93,7 @@ function read(k,f){const r=new FileReader();r.onload=()=>{load(k,r.result);if(k=
 // Strg+V: Screenshot ins nächste freie Bildfeld
 document.addEventListener('paste',e=>{const f=[...e.clipboardData.files].find(x=>x.type.startsWith('image/'));if(!f)return;const k=[0,1,2,3].find(i=>!imgs[i]);if(k!==undefined)read(String(k),f)});
 ['date','title','c1','c2','c3','txt'].forEach(id=>$(id).oninput=draw);
+$('outline').oninput=()=>{$('ov').textContent=$('outline').value;draw()};
 $('reset').onclick=()=>{[0,1,2,3].forEach(k=>{delete imgs[k];document.querySelector(`[data-k="${k}"]`).classList.remove('has')});['title','c1','c2','c3','txt'].forEach(id=>$(id).value='');dflt();draw()};
 $('dl').onclick=()=>{exp=true;draw();cv.toBlob(b=>{exp=false;draw();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=($('title').value||'fraktion')+'.png';a.click()})};
 draw();document.fonts&&document.fonts.ready.then(draw);
